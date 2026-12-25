@@ -1,11 +1,10 @@
 [project]
 name = "feishu-mcp"
 version = "0.1.0"
-description = "Local MCP server for Feishu messages and cloud documents"
+description = "Local MCP server wrapping lark-cli for Feishu messages and cloud documents"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "httpx>=0.28,<1",
     "mcp>=2.0,<3",
 ]
 

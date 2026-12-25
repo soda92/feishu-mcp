@@ -1,8 +1,12 @@
 {
-  "app_id": "cli_xxxxxxxx",
-  "app_secret": "xxxxxxxx",
-  "base_url": "https://open.feishu.cn",
+  "lark_cli": "lark-cli",
   "default_chat_id": "oc_xxxxxxxx",
+  "allowed_chat_ids": [
+    "oc_xxxxxxxx"
+  ],
   "default_folder_token": "fldcnxxxxxxxx",
-  "doc_domain": "https://your-tenant.feishu.cn"
+  "allowed_folder_tokens": [
+    "fldcnxxxxxxxx"
+  ],
+  "timeout_seconds": 60
 }
