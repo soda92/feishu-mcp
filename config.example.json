@@ -1,0 +1,8 @@
+{
+  "app_id": "cli_xxxxxxxx",
+  "app_secret": "xxxxxxxx",
+  "base_url": "https://open.feishu.cn",
+  "default_chat_id": "oc_xxxxxxxx",
+  "default_folder_token": "fldcnxxxxxxxx",
+  "doc_domain": "https://your-tenant.feishu.cn"
+}
