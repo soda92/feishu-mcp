@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/soda92/feishu-mcp/internal/inbox"
+	"github.com/soda92/feishu-mcp/internal/webassets"
 )
 
 type handler struct{ svc *inbox.Service }
@@ -39,27 +41,48 @@ func NewRouter(svc *inbox.Service, webDir string) *gin.Engine {
 	api.GET("/search", h.search)
 	api.POST("/reply", h.reply)
 
-	if webDir != "" {
-		if st, err := os.Stat(filepath.Join(webDir, "index.html")); err == nil && !st.IsDir() {
-			r.Static("/assets", filepath.Join(webDir, "assets"))
-			r.StaticFile("/", filepath.Join(webDir, "index.html"))
-			r.NoRoute(func(c *gin.Context) {
-				if strings.HasPrefix(c.Request.URL.Path, "/api/") {
-					c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+	webFS := resolveWebFS(webDir)
+	if webFS != nil {
+		fileServer := http.FileServer(http.FS(webFS))
+		r.NoRoute(func(c *gin.Context) {
+			if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+				c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+				return
+			}
+			clean := strings.TrimPrefix(strings.TrimPrefix(c.Request.URL.Path, "/"), "./")
+			if clean != "" && clean != "index.html" {
+				if st, err := fs.Stat(webFS, clean); err != nil || st.IsDir() {
+					req := c.Request.Clone(c.Request.Context())
+					req.URL.Path = "/"
+					fileServer.ServeHTTP(c.Writer, req)
 					return
 				}
-				c.File(filepath.Join(webDir, "index.html"))
-			})
-			return r
-		}
+			}
+			fileServer.ServeHTTP(c.Writer, c.Request)
+		})
+		return r
 	}
 	r.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"name": "feishu-mcp-web", "api": "/api/status",
-			"message": "Svelte dashboard not built yet; run npm build in web/ and pass --web-dir",
+			"message": "Svelte dashboard is not built; run npm run build in web/",
 		})
 	})
 	return r
+}
+
+func resolveWebFS(webDir string) fs.FS {
+	if webDir != "" {
+		if st, err := os.Stat(filepath.Join(webDir, "index.html")); err == nil && !st.IsDir() {
+			return os.DirFS(webDir)
+		}
+	}
+	if sub, err := webassets.FS(); err == nil {
+		if st, err := fs.Stat(sub, "index.html"); err == nil && !st.IsDir() {
+			return sub
+		}
+	}
+	return nil
 }
 
 func (h *handler) status(c *gin.Context) {

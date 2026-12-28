@@ -95,9 +95,25 @@ SQLite at `~/.local/share/feishu-mcp/state.db` (chmod 600) stores:
 - `feishu_cursors`: per-chat sync watermark (5-minute overlap on next sync)
 - `feishu_outbound_actions`: idempotency/reply action records
 
-## HTTP API (future Svelte dashboard)
+## Web dashboard (Svelte 5 + Vite)
 
-`feishu-mcp web` serves:
+The Svelte dashboard is built into `internal/webassets/static` and embedded in the Go binary. `feishu-mcp web` serves the UI and API on `127.0.0.1:17890` by default:
+
+```bash
+feishu-mcp web
+# open http://127.0.0.1:17890
+```
+
+Features: mention inbox, status filters, chat filter, search, thread context, mark read/ignored/unread, thread reply with optional auto mark replied, auto light/dark theme (follow OS by default, manual override available) and Chinese/English i18n (Chinese default).
+
+Build frontend:
+
+```bash
+cd web && npm install && npm run build
+# optional override for dev/custom assets: feishu-mcp web --web-dir web/dist
+```
+
+API endpoints:
 
 - `GET /api/status`
 - `GET /api/mentions`
@@ -107,7 +123,7 @@ SQLite at `~/.local/share/feishu-mcp/state.db` (chmod 600) stores:
 - `GET /api/search`
 - `POST /api/reply`
 
-Future frontend: Svelte 5 + Vite + TypeScript SPA in `web/`, proxying `/api` in dev and building to `web/dist`.
+Frontend source: `web/` (Svelte 5 + Vite + TypeScript); dev proxy `/api` -> `http://127.0.0.1:17890`.
 
 ## Tests
 

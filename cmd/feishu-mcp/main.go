@@ -144,7 +144,7 @@ func main() {
 		},
 	}
 	webCmd.Flags().StringVar(&webAddr, "addr", "127.0.0.1:17890", "listen address")
-	webCmd.Flags().StringVar(&webDir, "web-dir", "web/dist", "built Svelte dashboard directory")
+	webCmd.Flags().StringVar(&webDir, "web-dir", "", "override Svelte dashboard directory (default: embedded build)")
 
 	root.AddCommand(checkCmd, syncCmd, listCmd, webCmd)
 	if err := root.Execute(); err != nil {

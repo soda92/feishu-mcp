@@ -101,9 +101,9 @@ unread -> read -> replied
 - 回复动作可用幂等键 `mention:<message_id>:reply` 避免重复发送
 - 消息删除（recalled）和 bot 自己发送的消息在同步时跳过
 
-## 本地 HTTP API（为前端预留）
+## 本地 Web 页面与 HTTP API
 
-`feishu-mcp web --addr 127.0.0.1:17890` 启动 Gin，仅监听本机：
+`feishu-mcp web --addr 127.0.0.1:17890` 启动 Gin，仅监听本机，并托管内嵌的 Svelte 5 + Vite 管理页：
 
 - `GET /api/status`
 - `GET /api/mentions`
@@ -113,7 +113,7 @@ unread -> read -> replied
 - `GET /api/search`
 - `POST /api/reply`
 
-后续前端建议：Svelte 5 + Vite + TypeScript SPA；开发时 Vite proxy `/api` 到 Go；构建产物放 `web/dist`，由 `feishu-mcp web --web-dir web/dist` 托管。核心 inbox 层暂不引入 GORM，使用 `database/sql` + `modernc.org/sqlite`；若以后管理页面 CRUD 复杂度上升，可在 `internal/state` 内部替换为 GORM，不影响 MCP/HTTP 层。
+前端已实现：Svelte 5 + Vite + TypeScript SPA（`web/`），默认跟随系统浅色/深色主题并支持手动切换，中文默认并支持英文；构建产物输出到 `internal/webassets/static` 并通过 `go:embed` 嵌入单 binary。开发时 Vite proxy `/api` 到 Go；也可用 `feishu-mcp web --web-dir web/dist` 覆盖静态目录。核心 inbox 层暂不引入 GORM，使用 `database/sql` + `modernc.org/sqlite`；若以后管理页面 CRUD 复杂度上升，可在 `internal/state` 内部替换为 GORM，不影响 MCP/HTTP 层。
 
 ## 推荐工作流
 

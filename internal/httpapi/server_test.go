@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,5 +48,24 @@ func TestStatusAndMentionsAPI(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 			t.Fatalf("%s invalid json: %v", path, err)
 		}
+	}
+}
+
+func TestEmbeddedDashboardIsServed(t *testing.T) {
+	cfg := config.Config{
+		LarkCLI: "lark-cli", DefaultChatID: "oc_a", AllowedChatIDs: map[string]bool{"oc_a": true},
+		StateDB: filepath.Join(t.TempDir(), "state.db"), TimeoutSeconds: 10,
+	}
+	store, err := state.Open(cfg.StateDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	svc := inbox.New(cfg, &fakeRunner{}, store)
+	r := NewRouter(svc, "")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "<div id=\"app\">") {
+		t.Fatalf("root status=%d body=%s", w.Code, w.Body.String())
 	}
 }
