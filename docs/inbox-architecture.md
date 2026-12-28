@@ -66,6 +66,14 @@ web/                          后续 Svelte 5 + Vite + TS 管理页
 
 当回复的 `message_id` 已存在于本地收件箱且 `mark_mention_read=true` 时，回复成功后自动记录 `replied` 和 `reply_message_id`。
 
+## Agent 搜索使用约束
+
+- 先本地收件箱后远端搜索：`sync_mentions` 一次 → `list_mentions` → `get_thread`。
+- `search_messages` 仅在本地信息不足时使用，限定 `chat_id` / `start` / `end` / `limit`，一次任务最多一次有界搜索。
+- 避免反复搜索、关键词穷举、循环重跑同一查询；必要时先读取已经拿到的消息/线程上下文。
+- `get_thread` 权限不足时已自动回退 `messages-mget` 并返回 `warning`，不要重复重试。
+- 回复话题后通过 `reply_to_message(mark_mention_read=true)` 或 `mark_mention` 记录处理状态。
+
 ## 本地状态库
 
 默认路径：`~/.local/share/feishu-mcp/state.db`（SQLite，文件权限 600，目录 700）

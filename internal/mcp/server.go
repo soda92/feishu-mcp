@@ -89,10 +89,13 @@ func boolOr(p *bool, def bool) bool {
 
 func NewServer(svc *inbox.Service) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "feishu-mcp", Version: Version}, &mcp.ServerOptions{
-		Instructions: "Bot-identity Feishu tools backed by lark-cli. Use sync_mentions/list_mentions to triage @" +
-			"mentions into a local inbox, get_thread for context, reply_to_message to answer in thread, and " +
-			"mark_mention or mark_mention_read to record handling state. All calls force --as bot and only " +
-			"target configured chat/folder whitelists; search/sync are limited to whitelisted chats.",
+		Instructions: "Bot-identity Feishu tools backed by lark-cli. Prefer sync_mentions -> list_mentions -> " +
+			"get_thread -> reply_to_message/mark_mention. Search discipline: use list_mentions/local inbox first; " +
+			"call search_messages only when the local inbox is insufficient, with a single bounded query using " +
+			"chat_id/start/end/limit; do NOT run repeated, redundant, or fan-out keyword searches, and do NOT " +
+			"re-run the same search within a task. get_thread already falls back to mget on permission errors; " +
+			"do not retry it in a loop. All calls force --as bot and only target configured chat/folder " +
+			"whitelists; search/sync are limited to whitelisted chats.",
 	})
 
 	mcp.AddTool(server, &mcp.Tool{Name: "lark_status", Description: "Show configured whitelist summary, current lark-cli bot identity, and local inbox unread state."},
@@ -133,7 +136,7 @@ func NewServer(svc *inbox.Service) *mcp.Server {
 			return nil, out, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "search_messages", Description: "Search messages in whitelisted chats with keyword/sender/time filters."},
+	mcp.AddTool(server, &mcp.Tool{Name: "search_messages", Description: "Search messages in whitelisted chats with keyword/sender/time filters. Use sparingly: make at most one bounded search per need (prefer chat_id + start/end + limit) and do not repeat the same query or fan out multiple keyword variants."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in SearchMessagesInput) (*mcp.CallToolResult, any, error) {
 			out, err := svc.SearchMessages(ctx, inbox.SearchInput{
 				Query: in.Query, ChatID: in.ChatID, Sender: in.Sender, Start: in.Start, End: in.End,
@@ -142,7 +145,7 @@ func NewServer(svc *inbox.Service) *mcp.Server {
 			return nil, out, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "sync_mentions", Description: "Fetch recent @bot messages from whitelisted chats into the local SQLite mention inbox. Does not mark them read."},
+	mcp.AddTool(server, &mcp.Tool{Name: "sync_mentions", Description: "Fetch recent @bot messages from whitelisted chats into the local SQLite mention inbox. Does not mark them read. Call once per check, then use list_mentions; avoid repeated sync loops."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in SyncMentionsInput) (*mcp.CallToolResult, any, error) {
 			out, err := svc.SyncMentions(ctx, inbox.SyncInput{
 				ChatID: in.ChatID, Since: in.Since, Limit: in.Limit, PageLimit: in.PageLimit,
@@ -150,7 +153,7 @@ func NewServer(svc *inbox.Service) *mcp.Server {
 			return nil, out, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "list_mentions", Description: "List mentions from the local inbox (unread first by default, newest first)."},
+	mcp.AddTool(server, &mcp.Tool{Name: "list_mentions", Description: "List mentions from the local inbox (unread first by default, newest first). Prefer this over remote search_messages for task triage."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in ListMentionsInput) (*mcp.CallToolResult, any, error) {
 			out, err := svc.ListMentions(ctx, inbox.ListInput{
 				ChatID: in.ChatID, UnreadOnly: boolOr(in.UnreadOnly, true), Status: in.Status,
@@ -159,7 +162,7 @@ func NewServer(svc *inbox.Service) *mcp.Server {
 			return nil, out, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "get_thread", Description: "Get a message and its thread replies for context."},
+	mcp.AddTool(server, &mcp.Tool{Name: "get_thread", Description: "Get a message and its thread replies for context. Falls back to messages-mget with a warning when the bot lacks thread-list permission; do not retry repeatedly."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in GetThreadInput) (*mcp.CallToolResult, any, error) {
 			out, err := svc.GetThread(ctx, in.MessageID, in.Limit)
 			return nil, out, err

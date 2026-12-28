@@ -37,6 +37,16 @@ Feishu Open Platform
 
 See [docs/inbox-architecture.md](docs/inbox-architecture.md) for the inbox design and Go/Svelte roadmap.
 
+### Agent usage / search discipline
+
+When triaging Feishu reports:
+
+1. Prefer the local inbox: `sync_mentions` once → `list_mentions` → `get_thread`.
+2. Use `search_messages` only when the local inbox is not enough, and make **one bounded search** with `chat_id` (or rely on allowlist), `start`/`end`, and `limit`.
+3. Do **not** run repeated/redundant searches, do **not** fan out multiple keyword variants, and do **not** re-run the same search in a loop.
+4. `get_thread` may return a warning when the bot lacks thread-list permission (it already falls back to `messages-mget`); do not retry it repeatedly.
+5. Mark the mention via `reply_to_message(..., mark_mention_read=true)` or `mark_mention` only after handling it.
+
 ## Build and Install
 
 Requires Go 1.26+ (or use the prebuilt binary) and `lark-cli`.
