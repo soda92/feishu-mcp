@@ -41,15 +41,17 @@ func printJSON(v any) error {
 }
 
 func main() {
+	var noWeb bool
 	root := &cobra.Command{
 		Use:           "feishu-mcp",
 		Short:         "Feishu MCP server backed by lark-cli",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return serve()
+			return serve(noWeb)
 		},
 	}
+	root.Flags().BoolVar(&noWeb, "no-web", false, "do not auto-start the local web dashboard")
 
 	checkCmd := &cobra.Command{
 		Use:   "check",
@@ -153,7 +155,7 @@ func main() {
 	}
 }
 
-func serve() error {
+func serve(noWeb bool) error {
 	svc, err := buildService()
 	if err != nil {
 		return err
@@ -161,6 +163,11 @@ func serve() error {
 	defer svc.Store.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if svc.Cfg.WebAutoStart && !noWeb {
+		httpapi.StartBackground(ctx, svc, svc.Cfg.WebAddr, "", func(format string, args ...any) {
+			fmt.Fprintf(os.Stderr, format+"\n", args...)
+		})
+	}
 	server := mcpserver.NewServer(svc)
 	return server.Run(ctx, &mcp.StdioTransport{})
 }

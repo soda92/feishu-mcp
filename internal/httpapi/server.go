@@ -29,7 +29,7 @@ func errResp(c *gin.Context, err error) {
 func NewRouter(svc *inbox.Service, webDir string) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
-	r.Use(gin.Logger(), gin.Recovery())
+	r.Use(gin.LoggerWithWriter(os.Stderr), gin.RecoveryWithWriter(os.Stderr))
 	_ = r.SetTrustedProxies(nil)
 	h := &handler{svc: svc}
 	api := r.Group("/api")

@@ -24,6 +24,8 @@ type Config struct {
 	StateDB              string
 	BotOpenID            string
 	DefaultLookbackHours int
+	WebAutoStart         bool
+	WebAddr              string
 }
 
 func expandHome(path string) string {
@@ -71,6 +73,8 @@ func (c Config) PublicDict() map[string]any {
 		"state_db":               c.StateDB,
 		"bot_open_id":            c.BotOpenID,
 		"default_lookback_hours": c.DefaultLookbackHours,
+		"web_auto_start":         c.WebAutoStart,
+		"web_addr":               c.WebAddr,
 	}
 }
 
@@ -117,6 +121,31 @@ func (c Config) ResolveFolderToken(folderToken string) (string, error) {
 		return "", fmt.Errorf("目标 folder_token 不在白名单中: %s", target)
 	}
 	return target, nil
+}
+
+func parseBool(raw string, fallback bool) bool {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	if raw == "" {
+		return fallback
+	}
+	switch raw {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return fallback
+	}
+}
+
+func parseBoolValue(raw any, fallback bool) bool {
+	if raw == nil {
+		return fallback
+	}
+	if b, ok := raw.(bool); ok {
+		return b
+	}
+	return parseBool(fmt.Sprint(raw), fallback)
 }
 
 func parseStringList(raw any, field string) ([]string, error) {
@@ -174,6 +203,11 @@ func Load() (Config, error) {
 		AllowedFolderTokens: map[string]bool{},
 		StateDB:             expandHome(envOr(data, "FEISHU_MCP_STATE_DB", "state_db", DefaultStateDB)),
 		BotOpenID:           envOr(data, "FEISHU_MCP_BOT_OPEN_ID", "bot_open_id", ""),
+		WebAutoStart:        parseBool(os.Getenv("FEISHU_MCP_WEB_AUTO_START"), parseBoolValue(data["web_auto_start"], true)),
+		WebAddr:             envOr(data, "FEISHU_MCP_WEB_ADDR", "web_addr", "127.0.0.1:17890"),
+	}
+	if strings.TrimSpace(cfg.WebAddr) == "" {
+		cfg.WebAddr = "127.0.0.1:17890"
 	}
 	if cfg.LarkCLI == "" {
 		return Config{}, fmt.Errorf("lark_cli 不能为空")

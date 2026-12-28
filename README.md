@@ -69,16 +69,19 @@ Copy `config.example.json` to `~/.config/feishu-mcp/config.json` (chmod 600):
   "timeout_seconds": 60,
   "state_db": "~/.local/share/feishu-mcp/state.db",
   "default_lookback_hours": 24,
-  "bot_open_id": ""
+  "bot_open_id": "",
+  "web_auto_start": true,
+  "web_addr": "127.0.0.1:17890"
 }
 ```
 
-Environment overrides: `FEISHU_MCP_CONFIG`, `FEISHU_MCP_LARK_CLI`, `FEISHU_MCP_DEFAULT_CHAT_ID`, `FEISHU_MCP_ALLOWED_CHAT_IDS`, `FEISHU_MCP_DEFAULT_FOLDER_TOKEN`, `FEISHU_MCP_ALLOWED_FOLDER_TOKENS`, `FEISHU_MCP_STATE_DB`, `FEISHU_MCP_BOT_OPEN_ID`.
+Environment overrides: `FEISHU_MCP_CONFIG`, `FEISHU_MCP_LARK_CLI`, `FEISHU_MCP_DEFAULT_CHAT_ID`, `FEISHU_MCP_ALLOWED_CHAT_IDS`, `FEISHU_MCP_DEFAULT_FOLDER_TOKEN`, `FEISHU_MCP_ALLOWED_FOLDER_TOKENS`, `FEISHU_MCP_STATE_DB`, `FEISHU_MCP_BOT_OPEN_ID`, `FEISHU_MCP_WEB_AUTO_START`, `FEISHU_MCP_WEB_ADDR`.
 
 ## CLI
 
 ```bash
-feishu-mcp                  # MCP stdio server (used by OpenCode)
+feishu-mcp                  # MCP stdio server + auto-start web dashboard on 127.0.0.1:17890
+feishu-mcp --no-web         # MCP stdio server without web dashboard
 feishu-mcp check            # Check config, lark-cli bot identity, state DB
 feishu-mcp sync             # Fetch recent @bot mentions
 feishu-mcp sync --chat-id oc_xxx --since 2026-12-28T00:00:00+08:00
@@ -86,6 +89,11 @@ feishu-mcp list             # List unread mentions from local inbox
 feishu-mcp list --unread=false --status replied --limit 20
 feishu-mcp web --addr 127.0.0.1:17890 --web-dir web/dist
 ```
+
+When OpenCode starts `feishu-mcp`, the embedded dashboard is started automatically in the
+background on `http://127.0.0.1:17890` (stderr logs only; stdout stays clean for MCP stdio).
+If another MCP instance already owns the port, it reuses that dashboard instead of failing.
+Disable with `feishu-mcp --no-web` or env `FEISHU_MCP_WEB_AUTO_START=false`.
 
 ## Local state
 
@@ -97,12 +105,7 @@ SQLite at `~/.local/share/feishu-mcp/state.db` (chmod 600) stores:
 
 ## Web dashboard (Svelte 5 + Vite)
 
-The Svelte dashboard is built into `internal/webassets/static` and embedded in the Go binary. `feishu-mcp web` serves the UI and API on `127.0.0.1:17890` by default:
-
-```bash
-feishu-mcp web
-# open http://127.0.0.1:17890
-```
+The Svelte dashboard is built into `internal/webassets/static` and embedded in the Go binary. It is auto-started when the MCP stdio server starts; you can also run it standalone with `feishu-mcp web`. Open `http://127.0.0.1:17890`.
 
 Features: mention inbox, status filters, chat filter, search, thread context, mark read/ignored/unread, thread reply with optional auto mark replied, auto light/dark theme (follow OS by default, manual override available) and Chinese/English i18n (Chinese default).
 

@@ -725,6 +725,9 @@ func (s *Service) Status(ctx context.Context) (StatusResult, error) {
 		"last_sync_at": lastSync,
 		"state_db":     s.Store.Path,
 	}
+	if s.Cfg.WebAutoStart && s.Cfg.WebAddr != "" {
+		out["web_url"] = "http://" + s.Cfg.WebAddr
+	}
 	if whoErr != nil {
 		out["lark_cli"] = map[string]any{"available": false, "message": whoErr.Error()}
 	} else {

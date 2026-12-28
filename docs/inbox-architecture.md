@@ -103,7 +103,7 @@ unread -> read -> replied
 
 ## 本地 Web 页面与 HTTP API
 
-`feishu-mcp web --addr 127.0.0.1:17890` 启动 Gin，仅监听本机，并托管内嵌的 Svelte 5 + Vite 管理页：
+`feishu-mcp` 启动 MCP stdio 时默认在后台自动启动 Gin（仅监听 `127.0.0.1:17890`，日志走 stderr，不污染 MCP stdout），托管内嵌 Svelte 5 + Vite 管理页；也可手动 `feishu-mcp web`，或用 `--no-web` / `FEISHU_MCP_WEB_AUTO_START=false` 关闭：
 
 - `GET /api/status`
 - `GET /api/mentions`

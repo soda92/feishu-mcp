@@ -12,6 +12,7 @@ func clearConfigEnv(t *testing.T) {
 		"FEISHU_MCP_CONFIG", "FEISHU_MCP_LARK_CLI", "FEISHU_MCP_DEFAULT_CHAT_ID",
 		"FEISHU_MCP_ALLOWED_CHAT_IDS", "FEISHU_MCP_DEFAULT_FOLDER_TOKEN",
 		"FEISHU_MCP_ALLOWED_FOLDER_TOKENS", "FEISHU_MCP_STATE_DB", "FEISHU_MCP_BOT_OPEN_ID",
+		"FEISHU_MCP_WEB_AUTO_START", "FEISHU_MCP_WEB_ADDR",
 	} {
 		t.Setenv(k, "")
 		_ = os.Unsetenv(k)
@@ -90,5 +91,26 @@ func TestReadChatIDsRequireWhitelist(t *testing.T) {
 	}
 	if _, err := cfg.ResolveReadChatIDs("oc_bad"); err == nil {
 		t.Fatal("expected whitelist error")
+	}
+}
+
+func TestWebConfigDefaultsAndOverrides(t *testing.T) {
+	clearConfigEnv(t)
+	t.Setenv("FEISHU_MCP_CONFIG", filepath.Join(t.TempDir(), "missing.json"))
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.WebAutoStart || cfg.WebAddr != "127.0.0.1:17890" {
+		t.Fatalf("unexpected web defaults: %+v", cfg)
+	}
+	t.Setenv("FEISHU_MCP_WEB_AUTO_START", "false")
+	t.Setenv("FEISHU_MCP_WEB_ADDR", "127.0.0.1:18888")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.WebAutoStart || cfg.WebAddr != "127.0.0.1:18888" {
+		t.Fatalf("unexpected web overrides: %+v", cfg)
 	}
 }
