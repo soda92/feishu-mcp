@@ -1,142 +1,122 @@
 # feishu-mcp
 
-Local stdio MCP server for Feishu (Lark) messaging and cloud documents, backed by the official [`lark-cli`](https://github.com/larksuite/cli).
+Local Go MCP server for Feishu (Lark) messaging, mention inbox, and cloud documents, backed by the official [`lark-cli`](https://github.com/larksuite/cli).
 
 ## Design
 
 ```text
-Agent / OpenCode
-      ↓
-feishu-mcp (fixed bot identity + allowlist guardrails)
-      ↓
+Agent / OpenCode / Svelte dashboard
+        ↓
+feishu-mcp (Go binary: bot identity + allowlists + local SQLite inbox)
+        ↓
 lark-cli --as bot
-      ↓
+        ↓
 Feishu Open Platform
 ```
 
-- Uses **bot identity** (`--as bot`, tenant access token); no user OAuth flow.
-- `lark-cli` owns credentials and token refresh (`~/.lark-cli/config.json`), so this repo never stores `app_secret`.
-- `feishu-mcp` only stores target allowlists / defaults and wraps a small fixed command surface.
-- Does not expose arbitrary `lark-cli api` calls.
+- Fixed bot identity (`--as bot`, tenant access token); no user OAuth flow.
+- `lark-cli` owns credentials and token refresh (`~/.lark-cli/config.json`); this repo never stores `app_secret`.
+- Only fixed `lark-cli` subcommands are wrapped; no arbitrary `lark-cli api` calls.
+- Message search/read, sending, and docs are restricted to configured allowlists.
+- Mentions are synced into a local SQLite inbox with cursors and handling state.
 
 ## Tools
 
-| Tool | lark-cli command | Purpose |
-| --- | --- | --- |
-| `lark_status` | `lark-cli whoami` | Check bot identity and show config whitelist summary |
-| `send_message` | `lark-cli im +messages-send` | Send Markdown/text to an allowed chat |
-| `reply_to_message` | `lark-cli im +messages-reply` | Reply to a message in topic/thread context |
-| `create_docx` | `lark-cli docs +create` | Create a Feishu docx from Markdown in an allowed folder |
-| `append_docx_markdown` | `lark-cli docs +update --command append` | Append Markdown to an existing docx |
+| Tool | Purpose |
+| --- | --- |
+| `lark_status` | Bot identity, allowlist summary, unread count, last sync time |
+| `send_message` | Send Markdown/text to an allowed chat |
+| `reply_to_message` | Reply in thread; optionally mark tracked mention replied |
+| `create_docx` | Create a Feishu docx from Markdown in an allowed folder |
+| `append_docx_markdown` | Append Markdown to an existing docx |
+| `search_messages` | Search whitelisted chats by keyword/sender/time |
+| `sync_mentions` | Fetch `@bot` messages into local SQLite inbox (does not mark read) |
+| `list_mentions` | List local inbox mentions (unread/newest first by default) |
+| `get_thread` | Read a message and thread replies for context |
+| `mark_mention` | Mark local mention `unread/read/replied/ignored` with note |
 
-## Setup
+See [docs/inbox-architecture.md](docs/inbox-architecture.md) for the inbox design and Go/Svelte roadmap.
 
-### 1. Install lark-cli
+## Build and Install
 
-```bash
-npx @larksuite/cli@latest install
-lark-cli --version
-```
-
-### 2. Create / configure the Feishu bot
-
-Follow [docs/feishu-bot-setup.md](docs/feishu-bot-setup.md) to create the `AWC 知识助手` app, enable bot capability, publish it, add it to the target group, and add it as a collaborator of the target Drive folder.
-
-Configure lark-cli with the app credentials (secret via stdin, never in shell history):
+Requires Go 1.26+ (or use the prebuilt binary) and `lark-cli`.
 
 ```bash
-read -rsp "App Secret: " LARK_APP_SECRET; echo
-printf '%s\n' "$LARK_APP_SECRET" | lark-cli config init \
-  --app-id cli_xxxxxxxx \
-  --app-secret-stdin \
-  --brand feishu
-unset LARK_APP_SECRET
+cd ~/src/feishu-mcp
+go build -o ~/.local/bin/feishu-mcp ./cmd/feishu-mcp
+# or: go install ./cmd/feishu-mcp
+go test ./...
+feishu-mcp check
 ```
 
-Alternatively create a new app through the browser flow:
+`~/.local/bin/feishu-mcp` can be the Go binary directly; OpenCode config stays:
 
 ```bash
-lark-cli config init --new
+opencode mcp add feishu-mcp --global -- /home/soda/.local/bin/feishu-mcp
 ```
 
-Check bot identity (bot identity only needs appId + appSecret; no `auth login`):
+## Configuration
 
-```bash
-lark-cli whoami
-```
-
-### 3. Configure feishu-mcp allowlists
-
-Copy `config.example.json` to `~/.config/feishu-mcp/config.json` (permissions `600`):
-
-```bash
-mkdir -p ~/.config/feishu-mcp
-chmod 700 ~/.config/feishu-mcp
-cp config.example.json ~/.config/feishu-mcp/config.json
-chmod 600 ~/.config/feishu-mcp/config.json
-```
-
-Example:
+Copy `config.example.json` to `~/.config/feishu-mcp/config.json` (chmod 600):
 
 ```json
 {
   "lark_cli": "lark-cli",
-  "default_chat_id": "oc_1e915868869094d644b9573af350b7df",
-  "allowed_chat_ids": ["oc_1e915868869094d644b9573af350b7df"],
+  "default_chat_id": "oc_xxxxxxxx",
+  "allowed_chat_ids": ["oc_xxxxxxxx"],
   "default_folder_token": "fldcnxxxxxxxx",
   "allowed_folder_tokens": ["fldcnxxxxxxxx"],
-  "timeout_seconds": 60
+  "timeout_seconds": 60,
+  "state_db": "~/.local/share/feishu-mcp/state.db",
+  "default_lookback_hours": 24,
+  "bot_open_id": ""
 }
 ```
 
-Environment overrides:
+Environment overrides: `FEISHU_MCP_CONFIG`, `FEISHU_MCP_LARK_CLI`, `FEISHU_MCP_DEFAULT_CHAT_ID`, `FEISHU_MCP_ALLOWED_CHAT_IDS`, `FEISHU_MCP_DEFAULT_FOLDER_TOKEN`, `FEISHU_MCP_ALLOWED_FOLDER_TOKENS`, `FEISHU_MCP_STATE_DB`, `FEISHU_MCP_BOT_OPEN_ID`.
 
-- `FEISHU_MCP_CONFIG`
-- `FEISHU_MCP_LARK_CLI`
-- `FEISHU_MCP_DEFAULT_CHAT_ID`
-- `FEISHU_MCP_ALLOWED_CHAT_IDS` (comma-separated)
-- `FEISHU_MCP_DEFAULT_FOLDER_TOKEN`
-- `FEISHU_MCP_ALLOWED_FOLDER_TOKENS` (comma-separated)
-
-### 4. Install and check
+## CLI
 
 ```bash
-cd ~/src/feishu-mcp
-uv sync
-uv tool install --editable .
-
-feishu-mcp check
+feishu-mcp                  # MCP stdio server (used by OpenCode)
+feishu-mcp check            # Check config, lark-cli bot identity, state DB
+feishu-mcp sync             # Fetch recent @bot mentions
+feishu-mcp sync --chat-id oc_xxx --since 2026-12-28T00:00:00+08:00
+feishu-mcp list             # List unread mentions from local inbox
+feishu-mcp list --unread=false --status replied --limit 20
+feishu-mcp web --addr 127.0.0.1:17890 --web-dir web/dist
 ```
 
-### 5. Dry-run / real verification
+## Local state
 
-```bash
-# Validate request shape without sending
-lark-cli im +messages-send --as bot \
-  --chat-id oc_xxx --markdown "AWC test" --dry-run
+SQLite at `~/.local/share/feishu-mcp/state.db` (chmod 600) stores:
 
-printf '# Postmortem\n\n- item\n' | lark-cli docs +create --as bot \
-  --title "Postmortem dry-run" --doc-format markdown --content - --dry-run
-```
+- `feishu_mentions`: fetched mentions + `unread/read/replied/ignored` state
+- `feishu_cursors`: per-chat sync watermark (5-minute overlap on next sync)
+- `feishu_outbound_actions`: idempotency/reply action records
 
-After confirming the target chat/folder, run a real test from the group/folder owner
-(e.g. send one message, create one docx, then delete the test message/doc).
+## HTTP API (future Svelte dashboard)
 
-## Install into OpenCode
+`feishu-mcp web` serves:
 
-```bash
-opencode mcp add feishu-mcp --global -- /home/soda/.local/bin/feishu-mcp
-opencode mcp list
-```
+- `GET /api/status`
+- `GET /api/mentions`
+- `POST /api/mentions/sync`
+- `POST /api/mentions/:message_id/mark`
+- `GET /api/mentions/:message_id/thread`
+- `GET /api/search`
+- `POST /api/reply`
+
+Future frontend: Svelte 5 + Vite + TypeScript SPA in `web/`, proxying `/api` in dev and building to `web/dist`.
 
 ## Tests
 
 ```bash
-uv run pytest
+go test ./...
 ```
 
-## Related plan
+## Related docs
 
-- AWC MCP + Feishu MCP + postmortem doc plan: `~/Documents/awc-mcp-feishu-plan.md`
-- AWC requirement bot (inbound topic group bot): AWC `services/feishu/requirements_bot.py`
-- Official lark-cli: https://github.com/larksuite/cli
+- [Inbox architecture & roadmap](docs/inbox-architecture.md)
+- [Feishu bot setup](docs/feishu-bot-setup.md)
+- AWC requirement bot: AWC `services/feishu/requirements_bot.py`

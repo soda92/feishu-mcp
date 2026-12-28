@@ -1,12 +1,11 @@
 {
   "lark_cli": "lark-cli",
   "default_chat_id": "oc_xxxxxxxx",
-  "allowed_chat_ids": [
-    "oc_xxxxxxxx"
-  ],
+  "allowed_chat_ids": ["oc_xxxxxxxx"],
   "default_folder_token": "fldcnxxxxxxxx",
-  "allowed_folder_tokens": [
-    "fldcnxxxxxxxx"
-  ],
-  "timeout_seconds": 60
+  "allowed_folder_tokens": ["fldcnxxxxxxxx"],
+  "timeout_seconds": 60,
+  "state_db": "~/.local/share/feishu-mcp/state.db",
+  "default_lookback_hours": 24,
+  "bot_open_id": ""
 }
